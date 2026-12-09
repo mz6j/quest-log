@@ -551,9 +551,10 @@
   function prestigeName(p) { return p ? "Prestige " + ROMAN[p] + " · " + PRESTIGE[p - 1].name : "No prestige"; }
   function isMaxedOut() { return state.prestige >= MAX_PRESTIGE && state.level >= MAX_LEVEL; }
 
-  // XP needed to go from this level to the next: 100, 150, 200, 250...
+  // XP needed to go from this level to the next: 100, 110, 120 ... 390 at Level 30.
+  // A full run from Level 1 to a prestige is 7,350 XP (about 2.5 months at 100 XP a day).
   function xpNeededFor(level) {
-    return 100 + (level - 1) * 50;
+    return 100 + (level - 1) * 10;
   }
 
   // ---------- Saved data ----------
@@ -579,6 +580,11 @@
         if (!saved.hero) saved.hero = { tier: 0, streak: 0, lastQualified: null };
         if (typeof saved.prestige !== "number") saved.prestige = 0;
         if (saved.level > MAX_LEVEL) saved.level = MAX_LEVEL; // saves from before the level cap
+        // If the XP curve got gentler, bank any levels the saved XP already covers
+        while (saved.level < MAX_LEVEL && saved.xp >= xpNeededFor(saved.level)) {
+          saved.xp -= xpNeededFor(saved.level);
+          saved.level += 1;
+        }
         if (saved.dailyLog[today()] === undefined) {
           const n = saved.dailies.filter((d) => d.lastDone === today()).length;
           if (n) saved.dailyLog[today()] = n;
