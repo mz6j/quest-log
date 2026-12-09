@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest Log</title>
+<style>
+  :root {
+    --bg: #14142b;
+    --panel: #1f1f3d;
+    --border: #e8e8f0;
+    --text: #f2f2f7;
+    --muted: #a0a0c0;
+    --gold: #ffd24a;
+    --green: #4cd964;
+    --amber: #ffa53a;
+    --red: #ff5a5a;
+    --retro: "Courier New", Consolas, "Lucida Console", monospace;
+    --body: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image: radial-gradient(#ffffff10 1px, transparent 1px);
+    background-size: 16px 16px;
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.4;
+    min-height: 100vh;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 14px 40px; }
+
+  h1, h2, .retro {
+    font-family: var(--retro);
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+  h1 {
+    text-align: center;
+    color: var(--gold);
+    font-size: 2.2rem;
+    margin: 6px 0 18px;
+    text-shadow: 3px 3px 0 #b33939, 6px 6px 0 #00000080;
+  }
+  h2 { font-size: 1.05rem; color: var(--gold); margin: 0 0 12px; }
+
+  /* Chunky pixel-style panel, like an old RPG text box */
+  .panel {
+    background: var(--panel);
+    border: 4px solid var(--border);
+    box-shadow: 0 0 0 4px var(--bg), 0 0 0 6px #5a5a8a, 6px 6px 0 6px #00000060;
+    padding: 16px;
+    margin: 0 6px 26px;
+  }
+
+  /* Hero / level panel */
+  .stats { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+  .level { font-size: 1.6rem; color: var(--gold); }
+  .xp-text { font-family: var(--retro); font-weight: bold; color: var(--muted); }
+  .bar {
+    margin-top: 10px;
+    height: 26px;
+    border: 3px solid var(--border);
+    background: #0c0c1c;
+    position: relative;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0;
+    background: repeating-linear-gradient(90deg, var(--green) 0 14px, #3ab552 14px 16px);
+    transition: width 0.5s ease;
+  }
+  .total { margin-top: 8px; font-size: 0.9rem; color: var(--muted); }
+
+  /* Add quest form */
+  form { display: flex; flex-direction: column; gap: 12px; }
+  input[type=text] {
+    font: inherit;
+    padding: 12px;
+    border: 3px solid var(--border);
+    background: #0c0c1c;
+    color: var(--text);
+    border-radius: 0;
+  }
+  input[type=text]:focus { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .difficulty { display: flex; gap: 8px; }
+  .difficulty label { flex: 1; }
+  .difficulty input { position: absolute; opacity: 0; pointer-events: none; }
+  .difficulty span {
+    display: block;
+    text-align: center;
+    padding: 10px 4px;
+    border: 3px solid var(--muted);
+    color: var(--muted);
+    cursor: pointer;
+    font-family: var(--retro);
+    font-weight: bold;
+    font-size: 0.9rem;
+    user-select: none;
+  }
+  .difficulty span small { display: block; font-size: 0.75rem; }
+  .difficulty input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .difficulty input[value=easy]:checked + span   { border-color: var(--green); color: var(--bg); background: var(--green); }
+  .difficulty input[value=medium]:checked + span { border-color: var(--amber); color: var(--bg); background: var(--amber); }
+  .difficulty input[value=hard]:checked + span   { border-color: var(--red);   color: var(--bg); background: var(--red); }
+
+  button {
+    font-family: var(--retro);
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-size: 1rem;
+    cursor: pointer;
+    border-radius: 0;
+  }
+  .btn-main {
+    padding: 14px;
+    background: var(--gold);
+    color: #2a1a00;
+    border: 3px solid var(--border);
+    box-shadow: 4px 4px 0 #00000080;
+  }
+  .btn-main:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #00000080; }
+
+  /* Quest list */
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px;
+    border-bottom: 2px dashed #ffffff25;
+  }
+  li:last-child { border-bottom: none; }
+  .tick {
+    flex: none;
+    width: 34px; height: 34px;
+    border: 3px solid var(--border);
+    background: #0c0c1c;
+    color: var(--green);
+    font-size: 1.2rem;
+    line-height: 1;
+    padding: 0;
+  }
+  .tick:hover { background: #2c4a34; }
+  .quest-text { flex: 1; word-break: break-word; }
+  .tag {
+    flex: none;
+    font-family: var(--retro);
+    font-weight: bold;
+    font-size: 0.75rem;
+    padding: 3px 6px;
+    color: var(--bg);
+  }
+  .tag.easy { background: var(--green); }
+  .tag.medium { background: var(--amber); }
+  .tag.hard { background: var(--red); }
+  .delete {
+    flex: none;
+    width: 34px; height: 34px;
+    background: transparent;
+    border: 2px solid transparent;
+    color: var(--muted);
+    font-size: 1.1rem;
+    padding: 0;
+  }
+  .delete:hover, .delete:focus-visible { color: var(--red); border-color: var(--red); }
+  .done .quest-text { text-decoration: line-through; color: var(--muted); }
+  .done .tick { color: var(--gold); cursor: default; background: #0c0c1c; }
+  .empty { color: var(--muted); font-style: italic; padding: 6px 8px; }
+
+  /* Daily quests */
+  .repeat { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .repeat input { width: 22px; height: 22px; margin: 0; accent-color: var(--gold); cursor: pointer; }
+  .daily-panel { border-color: var(--gold); }
+  .daily-count { font-family: var(--retro); font-weight: bold; font-size: 0.85rem; color: var(--muted); }
+  .daily-count.all-done { color: var(--gold); }
+  .hint { margin: -4px 0 10px; font-size: 0.85rem; color: var(--muted); }
+
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .row h2 { margin: 0; }
+  .btn-small {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    background: transparent;
+    color: var(--muted);
+    border: 2px solid var(--muted);
+  }
+  .btn-small:hover { color: var(--text); border-color: var(--text); }
+  .btn-danger:hover { color: var(--red); border-color: var(--red); }
+  footer { text-align: center; }
+
+  /* Hero character */
+  .hero { display: flex; align-items: center; gap: 16px; }
+  .hero-sprite {
+    flex: none;
+    width: 118px; height: 150px;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 4px;
+    border: 3px solid var(--border);
+    background: linear-gradient(#0c0c1c 78%, #1d3324 78%);
+  }
+  .hero-sprite svg { animation: bob 1.2s steps(2) infinite; }
+  .hero-sprite.max-tier svg { filter: drop-shadow(0 0 6px #ffd24a); }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+  .hero-info { flex: 1; min-width: 0; }
+  .hero-title { font-size: 1.3rem; color: var(--gold); }
+  .hero-rank { font-family: var(--retro); font-weight: bold; color: var(--muted); margin: 2px 0 10px; }
+  .streak { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.9rem; }
+  .pip { width: 18px; height: 18px; border: 3px solid var(--border); background: #0c0c1c; }
+  .pip.on { background: var(--amber); }
+  .hero-hint { margin: 10px 0 0; font-size: 0.85rem; color: var(--muted); }
+  .hero-hint.max { color: var(--gold); font-weight: bold; }
+  .levelup-sprite { margin-bottom: 10px; }
+  .levelup-note { margin-top: 8px; color: var(--muted); }
+
+  /* Floating "+25 XP" */
+  .float-xp {
+    position: fixed;
+    pointer-events: none;
+    font-family: var(--retro);
+    font-weight: bold;
+    font-size: 1.3rem;
+    color: var(--gold);
+    text-shadow: 2px 2px 0 #000;
+    animation: floatUp 1.1s ease-out forwards;
+    z-index: 50;
+  }
+  @keyframes floatUp {
+    from { opacity: 1; transform: translate(-50%, 0); }
+    to   { opacity: 0; transform: translate(-50%, -70px); }
+  }
+
+  /* Level-up celebration */
+  .levelup {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000000a0;
+    z-index: 100;
+    animation: fadeOut 0.4s ease 2.6s forwards;
+    cursor: pointer;
+  }
+  .levelup-box {
+    text-align: center;
+    background: var(--panel);
+    border: 5px solid var(--gold);
+    box-shadow: 0 0 0 5px var(--bg), 0 0 0 8px var(--gold);
+    padding: 26px 30px;
+    margin: 16px;
+    animation: popIn 0.45s cubic-bezier(.2,1.6,.4,1);
+  }
+  .levelup-title {
+    font-family: var(--retro);
+    font-weight: bold;
+    font-size: 2.6rem;
+    color: var(--gold);
+    text-shadow: 3px 3px 0 #b33939;
+    animation: blink 0.5s steps(2) 4;
+  }
+  .levelup-sub { font-family: var(--retro); font-weight: bold; font-size: 1.2rem; margin-top: 10px; }
+  @keyframes popIn { from { transform: scale(0.3); } to { transform: scale(1); } }
+  @keyframes blink { 50% { color: #fff; } }
+  @keyframes fadeOut { to { opacity: 0; visibility: hidden; } }
+
+  .confetti {
+    position: fixed;
+    top: -14px;
+    width: 10px; height: 10px;
+    z-index: 101;
+    pointer-events: none;
+    animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  .shake { animation: shake 0.45s; }
+  @keyframes shake {
+    20% { transform: translate(-6px, 3px); }
+    40% { transform: translate(6px, -3px); }
+    60% { transform: translate(-4px, 2px); }
+    80% { transform: translate(4px, -2px); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; }
+  }
+
+  @media (max-width: 480px) {
+    body { font-size: 16px; }
+    h1 { font-size: 1.7rem; }
+    .panel { padding: 12px; margin: 0 4px 22px; }
+    .levelup-title { font-size: 1.9rem; }
+    li { gap: 8px; padding: 10px 2px; }
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>⚔ Quest Log ⚔</h1>
+
+  <!-- Level and XP -->
+  <section class="panel" aria-label="Your level">
+    <div class="stats">
+      <span class="level retro">Level <span id="level">1</span></span>
+      <span class="xp-text"><span id="xp">0</span> / <span id="xpNeeded">100</span> XP</span>
+    </div>
+    <div class="bar" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" id="bar">
+      <div class="bar-fill" id="barFill"></div>
+    </div>
+    <div class="total">Total XP earned: <span id="totalXp">0</span></div>
+  </section>
+
+  <!-- Hero character: upgrades with daily-quest streaks -->
+  <section class="panel" aria-label="Your hero">
+    <h2>Your Hero</h2>
+    <div class="hero">
+      <div class="hero-sprite" id="heroSprite"></div>
+      <div class="hero-info">
+        <div class="hero-title retro" id="heroTitle">Villager</div>
+        <div class="hero-rank">Look <span id="heroTier">0</span> / 10</div>
+        <div class="streak" id="streak"></div>
+        <p class="hero-hint" id="heroHint"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Add a quest -->
+  <section class="panel">
+    <h2>New Quest</h2>
+    <form id="addForm">
+      <input type="text" id="questInput" placeholder="e.g. Do the washing up" maxlength="120" autocomplete="off" aria-label="Quest name" required>
+      <div class="difficulty" role="radiogroup" aria-label="Difficulty">
+        <label><input type="radio" name="difficulty" value="easy" checked><span>Easy<small>+10 XP</small></span></label>
+        <label><input type="radio" name="difficulty" value="medium"><span>Medium<small>+25 XP</small></span></label>
+        <label><input type="radio" name="difficulty" value="hard"><span>Hard<small>+50 XP</small></span></label>
+      </div>
+      <label class="repeat"><input type="checkbox" id="repeatDaily"> Repeat every day (Daily Quest)</label>
+      <button type="submit" class="btn-main">+ Add Quest</button>
+    </form>
+  </section>
+
+  <!-- Daily quests: come back fresh every day -->
+  <section class="panel daily-panel">
+    <div class="row">
+      <h2>↻ Daily Quests</h2>
+      <span class="daily-count" id="dailyCount"></span>
+    </div>
+    <p class="hint">These come back every day at midnight.</p>
+    <ul id="dailyList"></ul>
+  </section>
+
+  <!-- Active quests -->
+  <section class="panel">
+    <h2>Active Quests</h2>
+    <ul id="activeList"></ul>
+  </section>
+
+  <!-- Completed quests -->
+  <section class="panel">
+    <div class="row">
+      <h2>Completed</h2>
+      <button type="button" class="btn-small" id="clearDone">Clear list</button>
+    </div>
+    <ul id="doneList"></ul>
+  </section>
+
+  <footer>
+    <button type="button" class="btn-small btn-danger" id="resetBtn">Reset everything</button>
+  </footer>
+</main>
+
+<script>
+  // ---------- Settings ----------
+  const XP_REWARD = { easy: 10, medium: 25, hard: 50 };
+  const LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" };
+  const SAVE_KEY = "questLog.save.v1";
+
+  // XP needed to go from this level to the next: 100, 150, 200, 250...
+  function xpNeededFor(level) {
+    return 100 + (level - 1) * 50;
+  }
+
+  // ---------- Saved data ----------
+  let state = load();
+
+  function freshState() {
+    return {
+      level: 1, xp: 0, totalXp: 0, quests: [], dailies: [],
+      dailyLog: {},                                      // how many daily quests were done on each date
+      hero: { tier: 0, streak: 0, lastQualified: null }, // character look (0-10) and streak
+    };
+  }
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (saved && Array.isArray(saved.quests)) {
+        // Older saves won't have the newer features yet
+        if (!Array.isArray(saved.dailies)) saved.dailies = [];
+        if (!saved.dailyLog) saved.dailyLog = {};
+        if (!saved.hero) saved.hero = { tier: 0, streak: 0, lastQualified: null };
+        if (saved.dailyLog[today()] === undefined) {
+          const n = saved.dailies.filter((d) => d.lastDone === today()).length;
+          if (n) saved.dailyLog[today()] = n;
+        }
+        // Only the last couple of weeks are needed
+        for (const date of Object.keys(saved.dailyLog)) {
+          if (date < dateKey(-14)) delete saved.dailyLog[date];
+        }
+        return saved;
+      }
+    } catch (e) { /* nothing saved yet, or storage unavailable */ }
+    return freshState();
+  }
+
+  // A date on this device as text, e.g. "2026-12-08". offset -1 = yesterday.
+  // A daily quest counts as done only if it was ticked on today's date,
+  // so it automatically comes back fresh the next day.
+  function dateKey(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  const today = () => dateKey(0);
+  const yesterday = () => dateKey(-1);
+  const doneToday = (daily) => daily.lastDone === today();
+
+  // ---------- Hero character ----------
+  const MAX_TIER = 10;
+  const DAILIES_PER_DAY = 3; // daily quests needed in one day...
+  const DAYS_IN_A_ROW = 3;   // ...for this many days in a row to upgrade
+  const HERO_TITLES = ["Villager", "Wanderer", "Apprentice", "Squire", "Adventurer",
+    "Ranger", "Knight", "Champion", "Paladin", "Hero", "Legend"];
+  const HERO_UPGRADES = ["", "New leather boots!", "A fresh haircut!", "A proper tunic and belt!",
+    "A stronger build!", "A flowing red cape!", "Leather armour!", "A trusty sword!",
+    "Steel armour and a mighty physique!", "A hero's headband and shield!", "Golden armour and a crown!"];
+
+  // Called after a daily quest is ticked. Returns "upgrade", "streak" or null.
+  function checkHeroToday() {
+    const h = state.hero;
+    const t = today();
+    if ((state.dailyLog[t] || 0) < DAILIES_PER_DAY || h.lastQualified === t) return null;
+    h.streak = h.lastQualified === yesterday() ? h.streak + 1 : 1;
+    h.lastQualified = t;
+    if (h.streak >= DAYS_IN_A_ROW && h.tier < MAX_TIER) {
+      h.tier += 1;
+      h.streak = 0;
+      return "upgrade";
+    }
+    return "streak";
+  }
+
+  // The streak as shown on screen: it's broken if yesterday was missed
+  function currentStreak() {
+    const h = state.hero;
+    return h.lastQualified === today() || h.lastQualified === yesterday() ? h.streak : 0;
+  }
+
+  // Draws the character as pixel art. Each look (tier) adds upgrades on top of the last.
+  function heroSvg(tier) {
+    const W = 26, H = 34;
+    const g = Array.from({ length: H }, () => Array(W).fill(null));
+    const px = (x, y, c) => { x += 1; if (x >= 0 && x < W && y >= 0 && y < H) g[y][x] = c; };
+    const rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x + i, y + j, c); };
+
+    // Physique: 0 = slim, 1 = fit (look 4+), 2 = mighty (look 8+)
+    const p = tier >= 8 ? 2 : tier >= 4 ? 1 : 0;
+    const tL = p ? 7 : 8, tR = p ? 16 : 15, tW = tR - tL + 1; // torso
+    const aw = p === 2 ? 3 : 2, aL = tL - aw, aR = tR + 1;      // arms
+    const legW = p ? 4 : 3, lL = 11 - legW, lR = 13;            // legs
+    const SKIN = "#f1c27d", SKIN_D = "#d9a066", EYE = "#1a1a2e", MOUTH = "#a0603a";
+    const GOLD = "#ffd24a", GOLD_D = "#c89a28", STEEL = "#c0ccd8", STEEL_D = "#8a98a8";
+
+    let body, bodyD;
+    if (tier >= 10) { body = "#f0c850"; bodyD = GOLD_D; }
+    else if (tier >= 8) { body = STEEL; bodyD = STEEL_D; }
+    else if (tier >= 6) { body = "#8b5a2b"; bodyD = "#6a4220"; }
+    else if (tier >= 3) { body = "#3f8f4f"; bodyD = "#2c6a3a"; }
+    else { body = "#b59a72"; bodyD = "#8f7652"; }
+    const sleeve = tier >= 8 ? body : tier >= 3 ? "#3f8f4f" : "#b59a72";
+    const sleeveD = tier >= 8 ? bodyD : tier >= 3 ? "#2c6a3a" : "#8f7652";
+    const legs = tier >= 8 ? "#4a5468" : tier >= 3 ? "#34406a" : "#6b6b7a";
+    const legsD = tier >= 8 ? "#353c4c" : tier >= 3 ? "#262f50" : "#55556a";
+
+    // Cape (behind everything else)
+    if (tier >= 5) {
+      const cape = tier >= 10 ? "#6a3cb8" : "#b8323c";
+      for (let y = 15; y <= 29; y++) {
+        const e = Math.floor((y - 15) / 5);
+        rect(aL - e, y, aR + aw - aL + 2 * e, 1, cape);
+      }
+      if (tier >= 10) rect(aL - 2, 29, aR + aw - aL + 4, 1, GOLD);
+    }
+
+    // Legs
+    rect(lL, 23, legW, 7, legs); rect(lR, 23, legW, 7, legs);
+    rect(lL + legW - 1, 23, 1, 7, legsD); rect(lR + legW - 1, 23, 1, 7, legsD);
+    if (tier < 3) px(lL + 1, 26, "#8a8a99"); // patched trousers
+
+    // Footwear: sandals, then leather boots, steel boots, golden boots
+    if (tier === 0) {
+      for (const x of [lL, lR]) { rect(x, 30, legW, 2, SKIN); rect(x, 30, legW, 1, "#7a5230"); }
+    } else {
+      const boot = tier >= 10 ? GOLD : tier >= 8 ? "#a8b4c0" : "#5a3518";
+      const sole = tier >= 10 ? GOLD_D : tier >= 8 ? "#5a6470" : "#2e1a0a";
+      for (const x of [lL - 1, lR]) {
+        rect(x, 28, legW + 1, 4, boot);
+        rect(x, 31, legW + 1, 1, sole);
+        if (tier >= 3 && tier < 8) rect(x, 28, legW + 1, 1, "#7a4a24");
+      }
+    }
+
+    // Body
+    rect(tL, 15, tW, 8, body); rect(tR, 15, 1, 8, bodyD);
+    if (tier < 3) { px(11, 15, SKIN); px(12, 15, SKIN); px(tL + 1, 19, bodyD); } // plain shirt with a patch
+    else if (tier < 6) rect(10, 15, 4, 1, bodyD);                             // tunic collar
+    else if (tier < 8) for (let i = 0; i < 8; i++) px(tL + 1 + i, 15 + i, "#4a2e14"); // leather strap
+    else {
+      rect(11, 16, 2, 5, tier >= 10 ? "#fff3a8" : "#e8eef4");                  // shiny chest plate
+      if (tier >= 9) rect(tL, 15, tW, 1, GOLD);                                // gold trim
+      if (tier >= 10) { px(11, 18, "#5ac8fa"); px(12, 18, "#5ac8fa"); }        // gem
+    }
+
+    // Arms and hands (short sleeves at first, gauntlets later)
+    for (const x of [aL, aR]) {
+      rect(x, 15, aw, 8, sleeve);
+      if (tier < 3) rect(x, 18, aw, 5, SKIN);
+      rect(x, 23, aw, 1, tier >= 10 ? GOLD : tier >= 8 ? "#a8b4c0" : SKIN);
+    }
+    rect(aR + aw - 1, 15, 1, tier < 3 ? 3 : 8, sleeveD);
+
+    if (tier >= 3) { rect(tL, 22, tW, 1, "#5a3a1a"); px(11, 22, GOLD); px(12, 22, GOLD); } // belt
+    if (tier >= 8) { // shoulder plates
+      const c = tier >= 10 ? GOLD : "#d8e0ea";
+      rect(aL - 1, 14, aw + 2, 2, c); rect(aR - 1, 14, aw + 2, 2, c);
+    }
+
+    // Head
+    rect(11, 14, 2, 1, SKIN_D);
+    rect(8, 6, 8, 8, SKIN); rect(8, 13, 8, 1, SKIN_D);
+    px(7, 9, SKIN); px(16, 9, SKIN);
+    px(10, 9, EYE); px(13, 9, EYE);
+    if (tier >= 4) { px(10, 11, MOUTH); px(13, 11, MOUTH); rect(11, 12, 2, 1, MOUTH); } // confident smile
+    else rect(11, 11, 2, 1, MOUTH);
+
+    // Hair: scruffy, then a neat cut, a quiff, then long hero hair
+    if (tier < 2) {
+      const h = "#6b4a2b";
+      rect(8, 4, 8, 2, h); rect(7, 5, 1, 4, h); rect(16, 5, 1, 4, h);
+      px(8, 6, h); px(10, 6, h); px(13, 6, h); px(15, 6, h);
+      px(9, 3, h); px(12, 3, h); px(14, 3, h); px(16, 4, h);
+    } else {
+      const h = tier >= 9 ? "#2a1a10" : "#3b2a1a";
+      rect(8, 4, 8, 2, h); rect(7, 5, 1, 4, h); rect(16, 5, 1, 4, h);
+      rect(8, 6, 4, 1, h); px(8, 7, h);
+      if (tier >= 5 && tier < 9) rect(9, 3, 5, 1, h);
+      if (tier >= 9) { rect(7, 5, 1, 7, h); rect(16, 5, 1, 7, h); px(9, 3, h); px(11, 3, h); px(13, 3, h); }
+    }
+    if (tier === 9) { rect(7, 6, 10, 1, "#d43c3c"); px(17, 7, "#d43c3c"); px(18, 8, "#d43c3c"); } // headband
+    if (tier >= 10) { // crown
+      rect(8, 3, 8, 1, GOLD);
+      px(8, 2, GOLD); px(11, 2, GOLD); px(12, 2, GOLD); px(15, 2, GOLD); px(11, 1, GOLD); px(12, 1, GOLD);
+      px(9, 3, "#5ac8fa"); px(14, 3, "#5ac8fa"); px(11, 3, "#ff5a5a"); px(12, 3, "#ff5a5a");
+    }
+
+    // Sword in the right hand
+    if (tier >= 7) {
+      const sx = aR + aw;
+      rect(sx, 10, 1, 12, tier >= 10 ? "#fff3a8" : "#dfe6ee");
+      rect(sx - 1, 22, 3, 1, tier >= 10 ? GOLD : "#8b5a2b");
+      rect(sx, 23, 1, 2, "#5a3518");
+      px(sx, 25, GOLD);
+    }
+    // Shield on the left arm
+    if (tier >= 9) {
+      const sx = aL - 3;
+      rect(sx, 17, 4, 6, GOLD);
+      rect(sx + 1, 18, 2, 4, tier >= 10 ? "#6a3cb8" : "#3a5aa8");
+      px(sx + 1, 23, GOLD); px(sx + 2, 23, GOLD);
+    }
+
+    // Dark outline around the whole character, for that classic pixel-art look
+    const out = g.map((row) => row.slice());
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (g[y][x]) continue;
+      if ((g[y - 1] && g[y - 1][x]) || (g[y + 1] && g[y + 1][x]) || g[y][x - 1] || g[y][x + 1]) out[y][x] = "#0c0c1c";
+    }
+    if (tier >= 10) { // sparkles
+      for (const [x, y] of [[1, 4], [23, 6], [0, 13], [24, 19], [1, 30], [24, 26]]) if (!out[y][x]) out[y][x] = "#fff3a8";
+    }
+
+    let rects = "";
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; ) {
+        const c = out[y][x];
+        if (!c) { x++; continue; }
+        let end = x;
+        while (end < W && out[y][end] === c) end++;
+        rects += '<rect x="' + x + '" y="' + y + '" width="' + (end - x) + '" height="1" fill="' + c + '"/>';
+        x = end;
+      }
+    }
+    return '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W * 4 + '" height="' + H * 4 +
+      '" shape-rendering="crispEdges" aria-hidden="true">' + rects + "</svg>";
+  }
+
+  function renderHero() {
+    const h = state.hero;
+    const isMax = h.tier >= MAX_TIER;
+    $("heroSprite").innerHTML = heroSvg(h.tier);
+    $("heroSprite").classList.toggle("max-tier", isMax);
+    $("heroTitle").textContent = HERO_TITLES[h.tier];
+    $("heroTier").textContent = h.tier;
+
+    const streakEl = $("streak");
+    streakEl.innerHTML = "";
+    if (!isMax) {
+      const streak = Math.min(currentStreak(), DAYS_IN_A_ROW);
+      for (let i = 0; i < DAYS_IN_A_ROW; i++) {
+        const pip = document.createElement("span");
+        pip.className = "pip" + (i < streak ? " on" : "");
+        streakEl.appendChild(pip);
+      }
+      streakEl.append(" Streak: " + streak + " / " + DAYS_IN_A_ROW + " days");
+    }
+
+    const hint = $("heroHint");
+    hint.classList.toggle("max", isMax);
+    const doneNow = state.dailyLog[today()] || 0;
+    if (isMax) hint.textContent = "Your character has reached its max level!";
+    else if (state.dailies.length < DAILIES_PER_DAY) hint.textContent = "Add at least 3 daily quests to start upgrading your hero.";
+    else if (h.lastQualified === today()) hint.textContent = "✓ Today counts! Come back tomorrow. Next upgrade: " + HERO_UPGRADES[h.tier + 1];
+    else hint.textContent = "Today: " + Math.min(doneNow, DAILIES_PER_DAY) + " / 3 daily quests done. Next upgrade: " + HERO_UPGRADES[h.tier + 1];
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn("Could not save progress:", e);
+    }
+  }
+
+  // ---------- Drawing the page ----------
+  const $ = (id) => document.getElementById(id);
+
+  function render() {
+    const needed = xpNeededFor(state.level);
+    const percent = Math.min(100, Math.round((state.xp / needed) * 100));
+    $("level").textContent = state.level;
+    $("xp").textContent = state.xp;
+    $("xpNeeded").textContent = needed;
+    $("totalXp").textContent = state.totalXp;
+    $("barFill").style.width = percent + "%";
+    $("bar").setAttribute("aria-valuenow", percent);
+
+    const active = state.quests.filter((q) => !q.done);
+    const done = state.quests.filter((q) => q.done);
+    drawList($("activeList"), active, "No active quests. Add one above!", {
+      isDone: () => false, onComplete: completeQuest, onDelete: deleteQuest,
+    });
+    drawList($("doneList"), done, "Nothing completed yet. Go forth, hero!", {
+      isDone: () => true, onDelete: deleteQuest,
+    });
+    $("clearDone").hidden = done.length === 0;
+
+    drawList($("dailyList"), state.dailies, 'No daily quests yet. Tick "Repeat every day" when adding a quest.', {
+      isDone: doneToday, onComplete: completeDaily, onDelete: deleteDaily,
+    });
+    const finished = state.dailies.filter(doneToday).length;
+    const count = $("dailyCount");
+    count.textContent = state.dailies.length ? finished + " / " + state.dailies.length + " today" : "";
+    count.classList.toggle("all-done", state.dailies.length > 0 && finished === state.dailies.length);
+
+    renderHero();
+  }
+
+  function drawList(listEl, quests, emptyMessage, actions) {
+    listEl.innerHTML = "";
+    if (quests.length === 0) {
+      const li = document.createElement("li");
+      li.className = "empty";
+      li.textContent = emptyMessage;
+      listEl.appendChild(li);
+      return;
+    }
+    for (const q of quests) {
+      const li = document.createElement("li");
+      const isDone = actions.isDone(q);
+      if (isDone) li.className = "done";
+
+      const tick = document.createElement("button");
+      tick.type = "button";
+      tick.className = "tick";
+      if (isDone) {
+        tick.textContent = "★";
+        tick.disabled = true;
+        tick.setAttribute("aria-label", "Completed");
+      } else {
+        tick.textContent = "✓";
+        tick.title = "Complete quest";
+        tick.setAttribute("aria-label", "Complete quest: " + q.text);
+        tick.addEventListener("click", () => actions.onComplete(q.id, tick));
+      }
+
+      const text = document.createElement("span");
+      text.className = "quest-text";
+      text.textContent = q.text; // textContent keeps typed text safe
+
+      const tag = document.createElement("span");
+      tag.className = "tag " + q.difficulty;
+      tag.textContent = LABEL[q.difficulty];
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "delete";
+      del.textContent = "✕";
+      del.title = "Delete quest";
+      del.setAttribute("aria-label", "Delete quest: " + q.text);
+      del.addEventListener("click", () => actions.onDelete(q.id));
+
+      li.append(tick, text, tag, del);
+      listEl.appendChild(li);
+    }
+  }
+
+  // ---------- Actions ----------
+  $("addForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = $("questInput");
+    const text = input.value.trim();
+    if (!text) return;
+    const difficulty = document.querySelector('input[name="difficulty"]:checked').value;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if ($("repeatDaily").checked) {
+      state.dailies.push({ id, text, difficulty, lastDone: null });
+    } else {
+      state.quests.push({ id, text, difficulty, done: false });
+    }
+    input.value = "";
+    $("repeatDaily").checked = false; // untick so the next quest isn't made daily by accident
+    input.focus();
+    save();
+    render();
+  });
+
+  function completeQuest(id, buttonEl) {
+    const quest = state.quests.find((q) => q.id === id);
+    if (!quest || quest.done) return;
+    quest.done = true;
+    gainXp(XP_REWARD[quest.difficulty], buttonEl);
+  }
+
+  function completeDaily(id, buttonEl) {
+    const daily = state.dailies.find((d) => d.id === id);
+    if (!daily || doneToday(daily)) return;
+    daily.lastDone = today();
+    state.dailyLog[today()] = (state.dailyLog[today()] || 0) + 1;
+    const heroResult = checkHeroToday();
+    gainXp(XP_REWARD[daily.difficulty], buttonEl);
+
+    if (heroResult === "streak") {
+      showFloatingText("Streak " + state.hero.streak + "/" + DAYS_IN_A_ROW + "!", buttonEl, 600);
+    } else if (heroResult === "upgrade") {
+      const tier = state.hero.tier;
+      const sprite = '<div class="levelup-sprite">' + heroSvg(tier) + "</div>";
+      if (tier >= MAX_TIER) {
+        celebrate(sprite + '<div class="levelup-title">MAX LEVEL!</div>' +
+          '<div class="levelup-sub">Your character has reached its max level!</div>' +
+          '<div class="levelup-note">' + HERO_TITLES[tier] + ": " + HERO_UPGRADES[tier] + "</div>", 5);
+      } else {
+        celebrate(sprite + '<div class="levelup-title">UPGRADE!</div>' +
+          '<div class="levelup-sub">Your hero is now a ' + HERO_TITLES[tier] + "</div>" +
+          '<div class="levelup-note">' + HERO_UPGRADES[tier] + "</div>", 4);
+      }
+    }
+  }
+
+  function gainXp(reward, buttonEl) {
+    showFloatingText("+" + reward + " XP", buttonEl, 0);
+    state.xp += reward;
+    state.totalXp += reward;
+    let levelledUp = false;
+    while (state.xp >= xpNeededFor(state.level)) {
+      state.xp -= xpNeededFor(state.level);
+      state.level += 1;
+      levelledUp = true;
+    }
+
+    save();
+    render();
+    if (levelledUp) {
+      celebrate('<div class="levelup-title">LEVEL UP!</div>' +
+        '<div class="levelup-sub">You reached Level ' + state.level + "</div>", 3);
+    }
+  }
+
+  function deleteQuest(id) {
+    state.quests = state.quests.filter((q) => q.id !== id);
+    save();
+    render();
+  }
+
+  function deleteDaily(id) {
+    const daily = state.dailies.find((d) => d.id === id);
+    if (!daily) return;
+    if (!confirm('Stop "' + daily.text + '" from appearing every day?')) return;
+    state.dailies = state.dailies.filter((d) => d.id !== id);
+    save();
+    render();
+  }
+
+  // If the page is left open past midnight, bring the daily quests back
+  // without needing a refresh.
+  let shownDate = today();
+  function checkNewDay() {
+    if (today() !== shownDate) {
+      shownDate = today();
+      render();
+    }
+  }
+  setInterval(checkNewDay, 30000);
+  document.addEventListener("visibilitychange", checkNewDay);
+
+  $("clearDone").addEventListener("click", () => {
+    state.quests = state.quests.filter((q) => !q.done);
+    save();
+    render();
+  });
+
+  $("resetBtn").addEventListener("click", () => {
+    if (confirm("Are you sure? This deletes all quests (including daily quests), resets you to Level 1 and sends your hero back to Villager.")) {
+      state = freshState();
+      save();
+      render();
+    }
+  });
+
+  // ---------- Effects ----------
+  function showFloatingText(text, nearEl, delayMs) {
+    const rect = nearEl.getBoundingClientRect();
+    setTimeout(() => {
+      const el = document.createElement("div");
+      el.className = "float-xp";
+      el.textContent = text;
+      el.style.left = rect.left + rect.width / 2 + "px";
+      el.style.top = rect.top - 10 + "px";
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }, delayMs);
+  }
+
+  // Celebrations wait their turn, so a level-up and a hero upgrade
+  // at the same moment are shown one after the other.
+  const celebrationQueue = [];
+  let celebrationShowing = false;
+
+  function celebrate(html, seconds) {
+    celebrationQueue.push({ html, seconds });
+    if (!celebrationShowing) showNextCelebration();
+  }
+
+  function showNextCelebration() {
+    const item = celebrationQueue.shift();
+    if (!item) { celebrationShowing = false; return; }
+    celebrationShowing = true;
+
+    // Banner
+    const overlay = document.createElement("div");
+    overlay.className = "levelup";
+    overlay.setAttribute("role", "alert");
+    overlay.style.animationDelay = item.seconds - 0.4 + "s";
+    overlay.innerHTML = '<div class="levelup-box">' + item.html + "</div>";
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      overlay.remove();
+      setTimeout(showNextCelebration, 250);
+    };
+    overlay.addEventListener("click", close);
+    document.body.appendChild(overlay);
+    setTimeout(close, item.seconds * 1000 + 100);
+
+    // Screen shake
+    const app = $("app");
+    app.classList.remove("shake");
+    void app.offsetWidth; // restart the animation
+    app.classList.add("shake");
+
+    // Pixel confetti
+    const colours = ["#ffd24a", "#4cd964", "#ffa53a", "#ff5a5a", "#5ac8fa", "#ffffff"];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.background = colours[i % colours.length];
+      c.style.animationDuration = 1.6 + Math.random() * 1.6 + "s";
+      c.style.animationDelay = Math.random() * 0.4 + "s";
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 3800);
+    }
+  }
+
+  render();
+</script>
+</body>
+</html>
