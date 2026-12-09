@@ -398,8 +398,10 @@
   }
 
   function load() {
+    let raw = null;
     try {
-      const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+      raw = localStorage.getItem(SAVE_KEY);
+      const saved = JSON.parse(raw);
       if (saved && Array.isArray(saved.quests)) {
         // Older saves won't have the newer features yet
         if (!Array.isArray(saved.dailies)) saved.dailies = [];
@@ -415,7 +417,13 @@
         }
         return saved;
       }
-    } catch (e) { /* nothing saved yet, or storage unavailable */ }
+    } catch (e) {
+      // Never lose a save silently: keep a copy of anything that couldn't be loaded
+      console.error("Could not load saved progress:", e);
+      if (raw) {
+        try { localStorage.setItem(SAVE_KEY + ".backup", raw); } catch (_) {}
+      }
+    }
     return freshState();
   }
 
@@ -427,9 +435,12 @@
     d.setDate(d.getDate() + offset);
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
-  const today = () => dateKey(0);
-  const yesterday = () => dateKey(-1);
-  const doneToday = (daily) => daily.lastDone === today();
+  // These are plain function declarations (not const arrow functions) on purpose:
+  // load() runs near the top of the script and calls them, and only function
+  // declarations can be used before the line they're written on.
+  function today() { return dateKey(0); }
+  function yesterday() { return dateKey(-1); }
+  function doneToday(daily) { return daily.lastDone === today(); }
 
   // ---------- Hero character ----------
   const MAX_TIER = 10;
